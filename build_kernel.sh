@@ -319,6 +319,8 @@ build_target() {
             -e BINDER_OPT \
             -e KPERFEVENTS \
             -e PERF_HUMANTASK \
+            -d LTO_CLANG \
+            -e LTO_NONE \
             -d SHADOW_CALL_STACK \
             -e XIAOMI_MIUI \
             -d MI_MEMORY_SYSFS \
