@@ -155,7 +155,7 @@ struct usb_hub *usb_hub_to_struct_hub(struct usb_device *hdev)
 
 int usb_device_supports_lpm(struct usb_device *udev)
 {
-	/* Some devices have trouble with LPM  so can't support LPM */
+	/* Some devices have trouble with LPM so can't support lpm*/
 	return 0;
 
 	/* Skip if the device BOS descriptor couldn't be read */
@@ -2239,12 +2239,12 @@ void usb_disconnect(struct usb_device **pdev)
 	dev_info(&udev->dev, "USB disconnect, device number %d\n",
 			udev->devnum);
 
-	if (udev->parent) {
+	if(udev->parent){
 		hub = usb_hub_to_struct_hub(udev->parent);
-		if (hub->asuspend && hub->addr_number == udev->devnum) {
+		if(hub->asuspend && hub->addr_number == udev->devnum){
 			hub->asuspend = 0;
 			hub->addr_number = 0;
-			dev_info(&udev->dev, "usb_disconnect reset asuspend and addr_number\n");
+			dev_info(&udev->dev,"usb_disconnect reset asuspend and addr_number\n");
 		}
 	}
 
@@ -2590,10 +2590,9 @@ int usb_new_device(struct usb_device *udev)
 	/* Tell the world! */
 	announce_device(udev);
 
-	if (udev->parent) {
+	if (udev->parent){
 		temp_hub = usb_hub_to_struct_hub(udev->parent);
-		if (le16_to_cpu(udev->descriptor.idVendor) == 0x0bda &&
-		    le16_to_cpu(udev->descriptor.idProduct) == 0x4b79) {
+		if(le16_to_cpu(udev->descriptor.idVendor) == 0x0bda && 0x4b79 == le16_to_cpu(udev->descriptor.idProduct)){
 			temp_hub->asuspend = 1;
 			temp_hub->addr_number = udev->devnum;
 		}
@@ -3776,7 +3775,6 @@ static int hub_suspend(struct usb_interface *intf, pm_message_t msg)
 	struct usb_hub		*hub = usb_get_intfdata(intf);
 	struct usb_device	*hdev = hub->hdev;
 	unsigned		port1;
-	int			status;
 
 	/*
 	 * Warn if children aren't already suspended.
@@ -3810,12 +3808,12 @@ static int hub_suspend(struct usb_interface *intf, pm_message_t msg)
 	if (hub_is_superspeed(hdev) && hdev->do_remote_wakeup) {
 		/* Enable hub to send remote wakeup for all ports. */
 		for (port1 = 1; port1 <= hdev->maxchild; port1++) {
-			status = set_port_feature(hdev,
-					port1 |
-					USB_PORT_FEAT_REMOTE_WAKE_CONNECT |
-					USB_PORT_FEAT_REMOTE_WAKE_DISCONNECT |
-					USB_PORT_FEAT_REMOTE_WAKE_OVER_CURRENT,
-					USB_PORT_FEAT_REMOTE_WAKE_MASK);
+			set_port_feature(hdev,
+					 port1 |
+					 USB_PORT_FEAT_REMOTE_WAKE_CONNECT |
+					 USB_PORT_FEAT_REMOTE_WAKE_DISCONNECT |
+					 USB_PORT_FEAT_REMOTE_WAKE_OVER_CURRENT,
+					 USB_PORT_FEAT_REMOTE_WAKE_MASK);
 		}
 	}
 
@@ -4997,8 +4995,8 @@ hub_port_init(struct usb_hub *hub, struct usb_device *udev, int port1,
 	/* notify HCD that we have a device connected and addressed */
 	if (hcd->driver->update_device)
 		hcd->driver->update_device(hcd, udev);
-	/* skip this initial LPM setup for xiaomi devices */
-	if (!IS_ENABLED(CONFIG_MACH_XIAOMI))
+	/*skip this initial*/
+	if (0)
 		hub_set_initial_usb2_lpm_policy(udev);
 fail:
 	if (retval) {

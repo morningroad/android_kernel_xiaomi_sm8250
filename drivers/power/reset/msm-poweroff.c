@@ -38,11 +38,7 @@
 #define SCM_DLOAD_FULLDUMP		0X10
 #define SCM_EDLOAD_MODE			0X01
 #define SCM_DLOAD_CMD			0x10
-#ifndef CONFIG_MACH_XIAOMI
 #define SCM_DLOAD_MINIDUMP		0X20
-#else
-#define SCM_DLOAD_MINIDUMP		0X40
-#endif
 #define SCM_DLOAD_BOTHDUMPS	(SCM_DLOAD_MINIDUMP | SCM_DLOAD_FULLDUMP)
 
 #define DL_MODE_PROP "qcom,msm-imem-download_mode"
@@ -54,7 +50,7 @@
 #define DISPLAY_CONFIG_OFFSET_PROP "qcom,msm-imem-display_config_offset"
 
 static int restart_mode;
-static void *restart_reason, *dload_type_addr;
+static void __iomem *restart_reason, *dload_type_addr;
 static bool scm_pmic_arbiter_disable_supported;
 static bool scm_deassert_ps_hold_supported;
 /* Download mode master kill-switch */
@@ -70,16 +66,11 @@ static void scm_disable_sdi(void);
 static int download_mode = 1;
 static struct kobject dload_kobj;
 
-#ifndef CONFIG_MACH_XIAOMI
 static int in_panic;
 static int dload_type = SCM_DLOAD_FULLDUMP;
-#else
-int in_panic = 0;
-static int dload_type = SCM_DLOAD_BOTHDUMPS;
-#endif
-static void *dload_mode_addr;
+static void __iomem *dload_mode_addr;
 static bool dload_mode_enabled;
-static void *emergency_dload_mode_addr;
+static void __iomem *emergency_dload_mode_addr;
 static bool scm_dload_supported;
 
 static bool force_warm_reboot;
@@ -153,7 +144,7 @@ static struct notifier_block panic_blk = {
 	.notifier_call	= panic_prep_restart,
 };
 
-int scm_set_dload_mode(int arg1, int arg2)
+static int scm_set_dload_mode(int arg1, int arg2)
 {
 	struct scm_desc desc = {
 		.args[0] = arg1,
@@ -251,10 +242,10 @@ static void free_dload_mode_mem(void)
 	iounmap(dload_mode_addr);
 }
 
-static void *map_prop_mem(const char *propname)
+static void __iomem *map_prop_mem(const char *propname)
 {
 	struct device_node *np = of_find_compatible_node(NULL, NULL, propname);
-	void *addr;
+	void __iomem *addr;
 
 	if (!np) {
 		pr_err("Unable to find DT property: %s\n", propname);
@@ -262,6 +253,7 @@ static void *map_prop_mem(const char *propname)
 	}
 
 	addr = of_iomap(np, 0);
+	of_node_put(np);
 	if (!addr)
 		pr_err("Unable to map memory for DT property: %s\n", propname);
 
@@ -269,7 +261,7 @@ static void *map_prop_mem(const char *propname)
 }
 
 #ifdef CONFIG_RANDOMIZE_BASE
-static void *kaslr_imem_addr;
+static void __iomem *kaslr_imem_addr;
 static void store_kaslr_offset(void)
 {
 	kaslr_imem_addr = map_prop_mem(KASLR_OFFSET_PROP);
@@ -300,7 +292,8 @@ static void store_kaslr_offset(void)
  */
 static void clear_display_config(void)
 {
-	void *display_config_imem_addr = map_prop_mem(DISPLAY_CONFIG_OFFSET_PROP);
+	void __iomem *display_config_imem_addr =
+		map_prop_mem(DISPLAY_CONFIG_OFFSET_PROP);
 
 	if (display_config_imem_addr) {
 		__raw_writel(0xdead4ead, display_config_imem_addr);
@@ -525,8 +518,14 @@ static void msm_restart_prepare(const char *cmd)
 		qpnp_pon_system_pwr_off(PON_POWER_OFF_HARD_RESET);
 
 	if (in_panic) {
-		qpnp_pon_set_restart_reason(PON_RESTART_REASON_PANIC);
-	} else if (cmd != NULL) {
+		// Reboot to recovery
+		qpnp_pon_set_restart_reason(
+			PON_RESTART_REASON_RECOVERY);
+		__raw_writel(0x77665502, restart_reason);
+		goto finish_set_restart_reason;
+	}
+
+	if (cmd != NULL) {
 		if (!strncmp(cmd, "bootloader", 10)) {
 			qpnp_pon_set_restart_reason(
 				PON_RESTART_REASON_BOOTLOADER);
@@ -564,7 +563,6 @@ static void msm_restart_prepare(const char *cmd)
 				__raw_writel(0x6f656d00 | (code & 0xff),
 					     restart_reason);
 		} else if (!strncmp(cmd, "edl", 3)) {
-			if (0)
 			enable_emergency_dload_mode();
 		} else {
 			qpnp_pon_set_restart_reason(PON_RESTART_REASON_NORMAL);
@@ -575,6 +573,7 @@ static void msm_restart_prepare(const char *cmd)
 		__raw_writel(0x77665501, restart_reason);
 	}
 
+finish_set_restart_reason:
 	flush_cache_all();
 
 	/*outer_flush_all is not supported by 64bit kernel*/
@@ -658,6 +657,7 @@ static int msm_restart_probe(struct platform_device *pdev)
 		pr_err("unable to find DT imem restart reason node\n");
 	} else {
 		restart_reason = of_iomap(np, 0);
+		of_node_put(np);
 		if (!restart_reason) {
 			pr_err("unable to map imem restart reason offset\n");
 			ret = -ENOMEM;

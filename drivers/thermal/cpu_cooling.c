@@ -36,8 +36,6 @@
 
 #include <trace/events/thermal.h>
 
-#define USE_LMH_DEV    0
-
 /*
  * Cooling state <-> CPUFreq frequency
  *
@@ -128,11 +126,7 @@ static int cpufreq_thermal_notifier(struct notifier_block *nb,
 	unsigned long clipped_freq = ULONG_MAX, floor_freq = 0;
 	struct cpufreq_cooling_device *cpufreq_cdev;
 
-#ifndef CONFIG_MACH_XIAOMI
-	if (event != CPUFREQ_INCOMPATIBLE)
-#else
 	if (event != CPUFREQ_THERMAL)
-#endif
 		return NOTIFY_DONE;
 
 	mutex_lock(&cooling_list_lock);
@@ -166,30 +160,6 @@ static int cpufreq_thermal_notifier(struct notifier_block *nb,
 	mutex_unlock(&cooling_list_lock);
 
 	return NOTIFY_OK;
-}
-
-void cpu_limits_set_level(unsigned int cpu, unsigned int max_freq)
-{
-	struct cpufreq_cooling_device *cpufreq_cdev;
-	struct thermal_cooling_device *cdev;
-	unsigned int cdev_cpu;
-	unsigned int level;
-
-	list_for_each_entry(cpufreq_cdev, &cpufreq_cdev_list, node) {
-		sscanf(cpufreq_cdev->cdev->type, "thermal-cpufreq-%d", &cdev_cpu);
-		if (cdev_cpu == cpu) {
-			for (level = 0; level < cpufreq_cdev->max_level; level++) {
-				int target_freq = cpufreq_cdev->em->table[level].frequency;
-				if (max_freq >= target_freq) {
-					cdev = cpufreq_cdev->cdev;
-					if (cdev)
-						cdev->ops->set_cur_state(cdev, level);
-					break;
-				}
-			}
-			break;
-		}
-	}
 }
 
 #ifdef CONFIG_ENERGY_MODEL
@@ -374,6 +344,46 @@ static unsigned int get_state_freq(struct cpufreq_cooling_device *cpufreq_cdev,
 	return policy->freq_table[idx].frequency;
 }
 
+void cpu_limits_set_level(unsigned int cpu, unsigned int max_freq)
+{
+	struct cpufreq_cooling_device *cpufreq_cdev;
+	bool update_policy = false;
+	unsigned int level, policy_cpu = cpu;
+
+	get_online_cpus();
+	mutex_lock(&cooling_list_lock);
+	list_for_each_entry(cpufreq_cdev, &cpufreq_cdev_list, node) {
+		if (cpufreq_cdev->id != cpu)
+			continue;
+
+		policy_cpu = cpufreq_cdev->policy->cpu;
+		if (!cpumask_test_cpu(policy_cpu, cpufreq_cdev->policy->cpus))
+			break;
+
+		for (level = 0; level <= cpufreq_cdev->max_level; level++) {
+			unsigned long state = cpufreq_cdev->max_level - level;
+			unsigned int target_freq =
+				get_state_freq(cpufreq_cdev, state);
+
+			if (max_freq <= target_freq) {
+				if (cpufreq_cdev->cpufreq_state != state) {
+					cpufreq_cdev->cpufreq_state = state;
+					cpufreq_cdev->clipped_freq = target_freq;
+					update_policy = true;
+				}
+				break;
+			}
+		}
+		break;
+	}
+	mutex_unlock(&cooling_list_lock);
+
+	/* The policy notifier takes cooling_list_lock itself. */
+	if (update_policy)
+		cpufreq_update_policy(policy_cpu);
+	put_online_cpus();
+}
+
 /**
  * cpufreq_set_min_state - callback function to set the device floor state.
  * @cdev: thermal cooling device pointer.
@@ -447,18 +457,9 @@ static int cpufreq_set_cur_state(struct thermal_cooling_device *cdev,
 	 * can handle the CPU freq mitigation, if not, notify cpufreq
 	 * framework.
 	 */
-	if (USE_LMH_DEV && cpufreq_cdev->plat_ops &&
-		cpufreq_cdev->plat_ops->ceil_limit) {
-		cpufreq_cdev->plat_ops->ceil_limit(cpufreq_cdev->policy->cpu,
-							clip_freq);
-		get_online_cpus();
-		cpufreq_update_policy(cpufreq_cdev->policy->cpu);
-		put_online_cpus();
-	} else {
-		get_online_cpus();
-		cpufreq_update_policy(cpufreq_cdev->policy->cpu);
-		put_online_cpus();
-	}
+	get_online_cpus();
+	cpufreq_update_policy(cpufreq_cdev->policy->cpu);
+	put_online_cpus();
 
 	return 0;
 }
@@ -594,12 +595,11 @@ static int cpufreq_power2state(struct thermal_cooling_device *cdev,
 			       struct thermal_zone_device *tz, u32 power,
 			       unsigned long *state)
 {
-	unsigned int cur_freq, target_freq;
+	unsigned int target_freq;
 	u32 last_load, normalised_power;
 	struct cpufreq_cooling_device *cpufreq_cdev = cdev->devdata;
 	struct cpufreq_policy *policy = cpufreq_cdev->policy;
 
-	cur_freq = cpufreq_quick_get(policy->cpu);
 	power = power > 0 ? power : 0;
 	last_load = cpufreq_cdev->last_load ?: 1;
 	normalised_power = (power * 100) / last_load;

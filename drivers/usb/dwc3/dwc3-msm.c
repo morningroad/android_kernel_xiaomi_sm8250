@@ -26,6 +26,7 @@
 #include <linux/list.h>
 #include <linux/uaccess.h>
 #include <linux/usb/ch9.h>
+#include <linux/usb/usbpd.h>
 #include <linux/usb/gadget.h>
 #include <linux/usb/of.h>
 #include <linux/regulator/consumer.h>
@@ -46,9 +47,8 @@
 #include "dbm.h"
 #include "debug.h"
 #include "xhci.h"
-#if defined(CONFIG_MACH_XIAOMI_DAGU) || !defined(CONFIG_NO_PS_USB3)
+
 #include "../pd/ps5169.h"
-#endif
 
 static bool bc12_compliance;
 module_param(bc12_compliance, bool, 0644);
@@ -163,7 +163,7 @@ static const char *const state_names[] = {
 	[DRD_STATE_HOST] = "host",
 };
 
-const char *dwc3_drd_state_string(enum dwc3_drd_state state)
+static const char *dwc3_drd_state_string(enum dwc3_drd_state state)
 {
 	if (state < 0 || state >= ARRAY_SIZE(state_names))
 		return "UNKNOWN";
@@ -174,13 +174,6 @@ const char *dwc3_drd_state_string(enum dwc3_drd_state state)
 enum dwc3_id_state {
 	DWC3_ID_GROUND = 0,
 	DWC3_ID_FLOAT,
-};
-
-/* for type c cable */
-enum plug_orientation {
-	ORIENTATION_NONE,
-	ORIENTATION_CC1,
-	ORIENTATION_CC2,
 };
 
 enum msm_usb_irq {
@@ -516,6 +509,7 @@ static inline bool dwc3_msm_is_superspeed(struct dwc3_msm *mdwc)
 		pr_err("the data is null \n");
 		return 0;
 	}
+
 	if (mdwc->in_host_mode) {
 		ret = dwc3_msm_is_host_superspeed(mdwc);
 		dev_info(mdwc->dev, "%s: host SS:%d.\n", __func__,ret);
@@ -523,8 +517,8 @@ static inline bool dwc3_msm_is_superspeed(struct dwc3_msm *mdwc)
 		ret =  dwc3_msm_is_dev_superspeed(mdwc);
 		dev_info(mdwc->dev, "%s: device SS:%d.\n", __func__, ret);
 	} else {
-		dev_info(mdwc->dev, "%s: Null Insert.\n", __func__);
-		return 0;
+		dev_dbg(mdwc->dev, "%s: Null Insert.\n", __func__);
+		return false;
 	}
 
 	return ret;
@@ -3632,21 +3626,20 @@ static ssize_t speed_store(struct device *dev, struct device_attribute *attr,
 }
 static DEVICE_ATTR_RW(speed);
 
-static ssize_t super_speed_show(struct device *dev,
-				struct device_attribute *attr,
+static ssize_t super_speed_show(struct device *dev, struct device_attribute *attr,
 				char *buf)
 {
-	int ret = 0;
+	int ret=0;
 	struct dwc3_msm *mdwc = dev_get_drvdata(dev);
 
 	ret = dwc3_msm_is_superspeed(mdwc);
-	pr_err("super speed value: %d \n", ret);
-	return snprintf(buf, PAGE_SIZE, "%s\n", ret ? "true" : "false");
+	pr_err("super speed value: %d \n",ret);
+	return snprintf(buf, PAGE_SIZE, "%s\n",
+			ret ? "true" : "false");
 }
 
-static ssize_t super_speed_store(struct device *dev,
-				 struct device_attribute *attr,
-				 const char *buf, size_t count)
+static ssize_t super_speed_store(struct device *dev, struct device_attribute *attr,
+		const char *buf, size_t count)
 {
 	return 0;
 }
@@ -3760,6 +3753,49 @@ static int dwc_dpdm_cb(struct notifier_block *nb, unsigned long evt, void *p)
 	return NOTIFY_OK;
 }
 
+void usb_reset_host(void)
+{
+	struct dwc3_msm *mdwc;
+
+	if (!rst_work)
+		return;
+
+	mdwc = container_of(rst_work, struct dwc3_msm, rst_work);
+	queue_delayed_work(mdwc->sm_usb_wq, rst_work, 0);
+}
+EXPORT_SYMBOL(usb_reset_host);
+
+static void usb_reset_work(struct work_struct *w)
+{
+	int ret = 0;
+	struct dwc3_msm *mdwc = container_of(w, struct dwc3_msm, rst_work.work);
+	char * usb1_port = "a800000.ssusb";
+	char *p;
+
+	if (mdwc==NULL) {
+		pr_err("%s: mdwc is null!", __func__);
+		return;
+	}
+
+	p = strstr((char *) mdwc->dev->kobj.name, usb1_port);
+	if (p) {
+		dev_dbg(mdwc->dev, "%s: reset a800000.ssusb host!\n", __func__);
+		ret = dwc3_otg_start_host(mdwc, 0);
+		dev_dbg(mdwc->dev, "turn off dwc3_otg_start_host\n");
+		if (ret < 0) {
+			dev_err(mdwc->dev, "%s: start_host state off failed!\n", __func__);
+			return;
+		}
+		ssleep(2);
+		ret = dwc3_otg_start_host(mdwc, 1);
+		dev_dbg(mdwc->dev, "turn on dwc3_otg_start_host\n");
+		if (ret < 0) {
+			dev_err(mdwc->dev, "%s: start_host state on failed!\n", __func__);
+			return;
+		}
+	}
+}
+
 static ssize_t usb_data_enabled_show(struct device *dev,
 				     struct device_attribute *attr, char *buf)
 {
@@ -3787,46 +3823,6 @@ static ssize_t usb_data_enabled_store(struct device *dev,
 	return count;
 }
 static DEVICE_ATTR_RW(usb_data_enabled);
-
-void usb_reset_host(void)
-{
-	struct dwc3_msm *mdwc = container_of(rst_work, struct dwc3_msm, rst_work);
-	if (rst_work != NULL)
-		queue_delayed_work(mdwc->sm_usb_wq, rst_work, 0);
-}
-
-EXPORT_SYMBOL(usb_reset_host);
-
-static void usb_reset_work(struct work_struct *w)
-{
-	int ret = 0;
-	struct dwc3_msm *mdwc = container_of(w, struct dwc3_msm, rst_work.work);
-	char * usb1_port = "a800000.ssusb";
-	char *p;
-
-	if (mdwc==NULL) {
-		pr_err("%s: mdwc is null!", __func__);
-		return;
-	}
-
-	p = strstr((char *) mdwc->dev->kobj.name, usb1_port);
-	if (p != 0) {
-		dev_dbg(mdwc->dev, "%s: reset a800000.ssusb host!\n", __func__);
-		ret = dwc3_otg_start_host(mdwc, 0);
-		dev_dbg(mdwc->dev, "turn off dwc3_otg_start_host\n");
-		if (ret < 0) {
-			dev_err(mdwc->dev, "%s: start_host state off failed!\n", __func__);
-			return;
-		}
-		ssleep(2);
-		ret = dwc3_otg_start_host(mdwc, 1);
-		dev_dbg(mdwc->dev, "turn on dwc3_otg_start_host\n");
-		if (ret < 0) {
-			dev_err(mdwc->dev, "%s: start_host state on failed!\n", __func__);
-			return;
-		}
-	}
-}
 
 static int dwc3_msm_probe(struct platform_device *pdev)
 {
@@ -4084,7 +4080,6 @@ static int dwc3_msm_probe(struct platform_device *pdev)
 				mdwc->bus_scale_table->num_usecases)
 			mdwc->default_bus_vote = BUS_VOTE_NOMINAL;
 		if (strstr(mdwc->bus_scale_table->name, "usb1")) {
-			dev_dbg(&pdev->dev, "%s: USB1 Init RST workqueue!\n", __func__);
 			INIT_DELAYED_WORK(&mdwc->rst_work, usb_reset_work);
 			rst_work = &mdwc->rst_work;
 		}
@@ -4400,9 +4395,6 @@ static void msm_dwc3_perf_vote_work(struct work_struct *w)
 			msecs_to_jiffies(1000 * PM_QOS_SAMPLE_SEC));
 }
 
-#if defined(CONFIG_MACH_XIAOMI_DAGU) || !defined(CONFIG_NO_PS_USB3)
-extern bool has_dp_flag;
-#endif
 
 #define VBUS_REG_CHECK_DELAY	(msecs_to_jiffies(1000))
 
@@ -4521,10 +4513,8 @@ static int dwc3_otg_start_host(struct dwc3_msm *mdwc, int on)
 		schedule_delayed_work(&mdwc->perf_vote_work,
 				msecs_to_jiffies(1000 * PM_QOS_SAMPLE_SEC));
 
-#if defined(CONFIG_MACH_XIAOMI_DAGU) && !defined(CONFIG_NO_PS_USB3)
 		if (!has_dp_flag)
 			ps5169_cfg_usb();
-#endif
 
 	} else {
 		dev_dbg(mdwc->dev, "%s: turn off host\n", __func__);
@@ -4646,10 +4636,8 @@ static int dwc3_otg_start_peripheral(struct dwc3_msm *mdwc, int on)
 		schedule_delayed_work(&mdwc->perf_vote_work,
 				msecs_to_jiffies(1000 * PM_QOS_SAMPLE_SEC));
 
-#if defined(CONFIG_MACH_XIAOMI_DAGU) && !defined(CONFIG_NO_PS_USB3)
 		if (!has_dp_flag)
 			ps5169_cfg_usb();
-#endif
 
 	} else {
 		dev_dbg(mdwc->dev, "%s: turn off gadget %s\n",
