@@ -5619,7 +5619,7 @@ static int get_ec_ref_port_id(int value, int *index)
 		break;
 	case 41:
 		*index = 41;
-		port_id = AFE_PORT_ID_PRIMARY_TDM_RX;
+		port_id = AFE_PORT_ID_TERTIARY_TDM_RX;
 		break;
 	case 42:
 		*index = 42;

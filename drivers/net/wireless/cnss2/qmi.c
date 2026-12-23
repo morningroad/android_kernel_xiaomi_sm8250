@@ -33,6 +33,7 @@
 #define ELF_BDF_FILE_NAME_L11R_INDIA     "bd_l11rin.elf"
 
 #define ELF_BDF_FILE_NAME_J1S		 "bd_j1s.elf"
+#define ELF_BDF_FILE_NAME_J2S		 "bd_j2s.elf"
 
 #define ELF_BDF_FILE_NAME_J3S		 "bd_j3s.elf"
 #define ELF_BDF_FILE_NAME_J3S_GLOBAL	 "bd_j3sgl.elf"
@@ -599,6 +600,9 @@ static void cnss_get_xiaomi_bdf_elf_file_name(char *filename_tmp, u32 filename_l
 		break;
 	case HARDWARE_PLATFORM_CAS:
 		snprintf(filename_tmp, filename_len, ELF_BDF_FILE_NAME_J1S);
+		break;
+	case HARDWARE_PLATFORM_THYME:
+		snprintf(filename_tmp, filename_len, ELF_BDF_FILE_NAME_J2S);
 		break;
 	case HARDWARE_PLATFORM_APOLLO:
 		switch (hw_country_ver) {

@@ -1509,7 +1509,7 @@ static int smb5_usb_get_prop(struct power_supply *psy,
 		val->intval = get_client_vote(chg->usb_icl_votable, PD_VOTER);
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
-		rc = smblib_get_prop_input_current_max(chg, val);
+		val->intval = get_effective_result(chg->usb_icl_votable);
 		break;
 	case POWER_SUPPLY_PROP_TYPE:
 		val->intval = POWER_SUPPLY_TYPE_USB_PD;
@@ -4029,14 +4029,17 @@ static int smb5_init_connector_type(struct smb_charger *chg)
 
 	/*
 	 * PMI632 based hw init:
-	 * - Rerun APSD to ensure proper charger detection if device
-	 *   boots with charger connected.
 	 * - Initialize flash module for PMI632
 	 */
 	if (chg->chg_param.smb_version == PMI632_SUBTYPE) {
 		schgm_flash_init(chg);
-		smblib_rerun_apsd_if_required(chg);
 	}
+
+	/*
+	 * Rerun APSD to ensure proper charger detection if device
+	 * boots with charger connected.
+	 */
+	smblib_rerun_apsd_if_required(chg);
 
 	return 0;
 

@@ -461,6 +461,7 @@ struct mi_dimlayer_state
  * @colorspace_updated: Colorspace property was updated
  * last_cmd_tx_sts: status of the last command transfer
  * @hdr_capable: external hdr support present
+ * @core_clk_rate: MDP core clk rate used for dynamic HDR packet calculation
  * @mi_dimlayer_state: mi dimlayer state
  * @cmd_rx_buf: the return buffer of response of command transfer
  * @rx_len: the length of dcs command received buffer

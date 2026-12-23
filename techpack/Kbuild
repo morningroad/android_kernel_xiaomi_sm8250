@@ -11,7 +11,7 @@ techpack-dirs += $(srctree)/techpack/camera-xiaomi-psyche
 else ifeq ($(CONFIG_TECHPACK_CAMERA_XIAOMI_TABLET),y)
 techpack-dirs += $(srctree)/techpack/camera-xiaomi-tablet
 else
-techpack-dirs += $(srctree)/techpack/camera $(srctree)/techpack/camera-bengal $(srctree)/techpack/camera-legacy
+techpack-dirs += $(srctree)/techpack/camera
 endif
 obj-${TECHPACK} += stub/ $(addsuffix /,$(subst $(srctree)/techpack/,,$(techpack-dirs)))
 
@@ -25,6 +25,6 @@ techpack-header-dirs += $(srctree)/techpack/camera-xiaomi-psyche
 else ifeq ($(CONFIG_TECHPACK_CAMERA_XIAOMI_TABLET),y)
 techpack-header-dirs += $(srctree)/techpack/camera-xiaomi-tablet
 else
-techpack-header-dirs += $(srctree)/techpack/camera $(srctree)/techpack/camera-bengal $(srctree)/techpack/camera-legacy
+techpack-header-dirs += $(srctree)/techpack/camera
 endif
 header-${TECHPACK} += $(addsuffix /include/uapi/,$(subst $(srctree)/techpack/,,$(techpack-header-dirs)))
