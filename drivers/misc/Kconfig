@@ -4,13 +4,6 @@
 
 menu "Misc devices"
 
-config SPI_XIAOMI_TP
-        bool
-        depends on SPI
-        default y if TOUCHSCREEN_NT36xxx_HOSTDL_SPI
-        help
-        Say Y if want use xiaomi touch panel.
-
 config SENSORS_LIS3LV02D
 	tristate
 	depends on INPUT
@@ -660,11 +653,25 @@ config MOTOR_DRV8846
 	help
 	  Say Y here if you want to enable TI-drv8846 Stepper motor.
 
+config SPI_XIAOMI_TP
+	bool
+	depends on SPI
+	default y if TOUCHSCREEN_NT36xxx_HOSTDL_SPI
+	help
+	  Say Y if want use xiaomi touch panel.
+
+config MMHARDWARE_OTHER_DETECTION
+	bool "MMHARDWARE_OTHER_DETECTION"
+	default n
+	help
+	  Say Y here if you want to enable mmhardware other detection.
+
 config PERF_HELPER
 	tristate "Record perflock messages"
 	default n
 	help
-	  this module support record perf lock history and other perf messages.
+	  This module supports recording perflock history and other perf
+	  messages.
 
 config MI_GAMEKEY
 	tristate "xiaomi physical game key"
@@ -672,11 +679,18 @@ config MI_GAMEKEY
 	help
 	  xiaomi physical game key, can detect press on the key and key whether pop.
 
-config MMHARDWARE_OTHER_DETECTION
-	tristate "Register xiaomi mmhardware detection module"
+config BOOTUP_RECLAIM
+	bool "bootup reclaim"
+	depends on PERF_HELPER && MEMCG
 	default n
 	help
-	  This adds support for mmhardware detection
+	  Reclaim global memory during bootup.
+
+config FORCE_FAST_CHARGE
+	bool "Force faster charge rate for USB"
+	default y
+	help
+	  This allows users to override default charge rate for USB
 
 source "drivers/misc/c2port/Kconfig"
 source "drivers/misc/eeprom/Kconfig"
@@ -720,9 +734,3 @@ config GPIO_TESTING_MODE
 	default y if MACH_XIAOMI
 	help
 	  Enable driver for a simple testing mode detection
-
-config BOOTUP_RECLAIM
-        bool "bootup reclaim"
-        default n
-        help
-          reclaim global memory when bootup

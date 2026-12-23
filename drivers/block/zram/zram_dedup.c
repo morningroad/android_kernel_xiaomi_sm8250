@@ -72,15 +72,17 @@ static bool zram_dedup_match(struct zram *zram, struct zram_entry *entry,
 	bool match = false;
 	unsigned char *cmem;
 	struct zcomp_strm *zstrm;
+	struct zcomp *comp;
 
 	cmem = zs_map_object(zram->mem_pool, entry->handle, ZS_MM_RO);
 	if (entry->len == PAGE_SIZE) {
 		match = !memcmp(mem, cmem, PAGE_SIZE);
 	} else {
-		zstrm = zcomp_stream_get(zram->comp);
+		comp = zram->comps[entry->priority];
+		zstrm = zcomp_stream_get(comp);
 		if (!zcomp_decompress(zstrm, cmem, entry->len, zstrm->buffer))
 			match = !memcmp(mem, zstrm->buffer, PAGE_SIZE);
-		zcomp_stream_put(zram->comp);
+		zcomp_stream_put(comp);
 	}
 	zs_unmap_object(zram->mem_pool, entry->handle);
 

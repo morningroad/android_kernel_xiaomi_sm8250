@@ -19,8 +19,6 @@
 
 #include "power_supply.h"
 
-//#undef dev_dbg
-//#define dev_dbg  dev_err
 /*
  * This is because the name "current" breaks the device attr macro.
  * The "current" word resolves to "(get_current())" so instead of
@@ -48,7 +46,8 @@ static const char * const power_supply_type_text[] = {
 	"USB_PD", "USB_PD_DRP", "BrickID",
 	"USB_HVDCP", "USB_HVDCP_3", "USB_HVDCP_3P5", "Wireless", "USB_FLOAT",
 	"BMS", "Parallel", "Main", "USB_C_UFP", "USB_C_DFP",
-	"Charge_Pump","Batt_Verify"
+	"Charge_Pump",
+	"Batt_Verify",
 };
 
 static const char * const power_supply_usb_type_text[] = {
@@ -474,7 +473,9 @@ static struct device_attribute power_supply_attrs[] = {
 	POWER_SUPPLY_ATTR(usb_otg),
 	POWER_SUPPLY_ATTR(charge_enabled),
 	POWER_SUPPLY_ATTR(set_ship_mode),
-        POWER_SUPPLY_ATTR(shipmode_count_reset),
+#ifdef CONFIG_BATT_VERIFY_BY_DS28E16_PIPA
+	POWER_SUPPLY_ATTR(shipmode_count_reset),
+#endif
 	POWER_SUPPLY_ATTR(real_type),
 	POWER_SUPPLY_ATTR(hvdcp3_type),
 	POWER_SUPPLY_ATTR(fake_hvdcp3),
@@ -669,7 +670,7 @@ static struct device_attribute power_supply_attrs[] = {
 	POWER_SUPPLY_ATTR(ti_set_bus_protection_for_qc3),
 	POWER_SUPPLY_ATTR(ti_set_bus_protection_for_pd),
 	POWER_SUPPLY_ATTR(ti_bus_error_status),
-	POWER_SUPPLY_ATTR(fastcharge_mode),
+	POWER_SUPPLY_ATTR(vbatt_full_vol),
 	POWER_SUPPLY_ATTR(ffc_iterm),
 	POWER_SUPPLY_ATTR(dp_dm_bq),
 	POWER_SUPPLY_ATTR(pd_authentication),
@@ -678,7 +679,7 @@ static struct device_attribute power_supply_attrs[] = {
 	POWER_SUPPLY_ATTR(ffc_termination_current),
 	POWER_SUPPLY_ATTR(sys_termination_current),
 	POWER_SUPPLY_ATTR(ffc_sys_termination_current),
-	POWER_SUPPLY_ATTR(vbatt_full_vol),
+	POWER_SUPPLY_ATTR(fastcharge_mode),
 	POWER_SUPPLY_ATTR(fcc_vbatt_full_vol),
 	POWER_SUPPLY_ATTR(ki_coeff_current),
 	POWER_SUPPLY_ATTR(recharge_vbat),

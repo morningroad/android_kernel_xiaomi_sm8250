@@ -51,6 +51,7 @@ Below are some of the key features:
 14. [ADIOS](https://github.com/firelzrd/adios) (Adaptive Deadline I/O Scheduler, v3.3.0), set as the default MQ I/O scheduler (`CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y`)
 15. [LZ4KDR](https://github.com/firelzrd/zram-ir) (speed-tuned LZ4KD derivative, v1.3) compression for zRAM, available via crypto API (`CONFIG_CRYPTO_LZ4KDR=y`) — not the default compressor
 16. [VPNHide Next](https://github.com/soranerai/vpnhide_next_backend) in-tree driver, hides defined interfaces from the network stack (socket, netlink, route, fib, bpf hooks), enabling VPN/connection-drop protection — enabled (`CONFIG_VPNHIDE=y`) for both AOSP and MIUI builds
+17. [ZRAM-IR](https://github.com/firelzrd/zram-ir) (ZRAM Immediate Recompression, v1.4) with multi-compressor support (`CONFIG_ZRAM_MULTI_COMP=y`) — tries prioritized compressors per page on write, controlled via `/proc/sys/vm/zram_recomp_immediate` (0–3, default 1) and the `recomp_algorithm` sysfs attribute (e.g. `algo=zstd priority=1`)
 
 ---
 

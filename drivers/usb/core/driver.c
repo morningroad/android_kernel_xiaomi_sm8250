@@ -505,7 +505,6 @@ int usb_driver_claim_interface(struct usb_driver *driver,
 				struct usb_interface *iface, void *priv)
 {
 	struct device *dev;
-	struct usb_device *udev;
 	int retval = 0;
 
 	if (!iface)
@@ -518,8 +517,6 @@ int usb_driver_claim_interface(struct usb_driver *driver,
 	/* reject claim if interface is not authorized */
 	if (!iface->authorized)
 		return -ENODEV;
-
-	udev = interface_to_usbdev(iface);
 
 	dev->driver = &driver->drvwrap.driver;
 	usb_set_intfdata(iface, priv);
@@ -1792,14 +1789,13 @@ static int autosuspend_check(struct usb_device *udev)
 	if (udev->state == USB_STATE_NOTATTACHED)
 		return -ENODEV;
 
-	if (udev->parent) {
+	if(udev->parent){
 		hub = usb_hub_to_struct_hub(udev->parent);
-		if (hub->asuspend) {
-			dev_info(&udev->dev, "autosuspend_check dont autosuspend\n");
+		if(hub->asuspend){
+			dev_info(&udev->dev,"autosuspend_check dont autosuspend\n");
 			return -EBUSY;
 		}
 	}
-
 	/* Fail if autosuspend is disabled, or any interfaces are in use, or
 	 * any interface drivers require remote wakeup but it isn't available.
 	 */
